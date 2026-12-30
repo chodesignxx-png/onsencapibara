@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>온천 적금</title>
+<meta name="claude:search" content="3D 카피바라 온천 게임에 저축을 결합한 뱅킹 게이미피케이션 프로토타입. 가짜 입금으로 하트를 모아 온천 친구를 열고, 주간 도전과 폭설 지출 이벤트를 눌러 본다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+:root{color-scheme:light;--paper:#fff9f3;--ink:#4b2a20;--soft:#8a6558;--red:#d5463a;--wood:#a8623a;--woodd:#7c4326;--line:#ecd9c8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#aab4e2;color:var(--ink);font:16px/1.4 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;box-shadow:0 0 0 6px var(--red)}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#view.pet{cursor:pointer}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<canvas id="view" aria-label="온천에 몸을 담근 카피바라. 머리를 문질러 쓰다듬고, 배경을 끌어 돌려 볼 수 있어요."></canvas>
+
+<style>
+#load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;gap:14px;text-align:center;background:#aab4e2;color:#fff;transition:opacity .6s}
+#load h1{margin:0;font-size:46px;font-weight:400;line-height:1.05}
+#load i{display:block;height:14px;width:240px;margin:auto;border-radius:9px;background:#ffffff55;overflow:hidden}
+#load b{display:block;height:100%;width:0;background:#fff;border-radius:9px}
+#load p{margin:0}
+</style>
+<div id="load"><h1>카피바라 온천</h1><i><b id="bar"></b></i><p id="ltext">물을 데우고 있어요</p></div>
+
+<style>
+.top{position:fixed;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));pointer-events:none}
+.top>*{pointer-events:auto}
+.plaque{background:var(--paper);border-radius:18px;padding:9px 16px 11px;box-shadow:0 4px 0 #0002;width:232px}
+.plaque div{display:flex;align-items:center;gap:8px}
+.plaque strong{font-size:27px;font-weight:400;line-height:1}
+.plaque svg{width:26px;height:26px;flex:none}
+.plaque span{margin-left:auto;font-size:14px;color:var(--soft)}
+.plaque i,.mood i{display:block;height:9px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
+.plaque i b,.mood i b{display:block;height:100%;border-radius:6px;background:var(--red);transition:width .4s}
+.plaque p{margin:6px 0 0;font-size:14px;color:var(--soft)}
+.sets{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.sets button{height:44px;padding:0 14px;border-radius:14px;background:var(--paper);box-shadow:0 4px 0 #0002;font-size:16px;white-space:nowrap}
+.sets button:active,.tray button:active,.temp button:active{transform:translateY(3px);box-shadow:none}
+.sets .locked{color:#a58d81;background:#f4e9df}
+@media(max-width:560px){.plaque{width:176px;padding:8px 12px 10px}.sets{max-width:170px}.sets button{padding:0 11px;font-size:15px}}
+</style>
+<header class="top">
+  <section class="plaque" aria-label="모은 하트">
+    <div><svg viewBox="0 0 24 24"><path fill="#d5463a" d="M12 21C5 15.5 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z"/></svg><strong id="hearts">0</strong><span id="moodT">평온해요</span></div>
+    <i><b id="next"></b></i><p id="nextT"></p>
+  </section>
+  <nav class="sets">
+    <button id="season">겨울</button><button id="time">저녁</button><button id="album">추억</button><button id="snd" aria-pressed="false">소리 켜기</button>
+  </nav>
+</header>
+
+<style>
+#bubble{position:fixed;left:0;top:0;max-width:230px;padding:10px 16px 12px;border-radius:20px;background:#fff;box-shadow:0 4px 0 #0002;font-size:18px;line-height:1.25;text-align:center;pointer-events:none;transition:opacity .25s}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-9px;border:9px solid transparent;border-top-color:#fff;border-bottom:0}
+#bubble i{display:block;height:6px;margin-top:8px;border-radius:4px;background:var(--line);overflow:hidden}
+#bubble i b{display:block;height:100%;background:#f0a63c}
+#toast{position:fixed;left:50%;top:21%;transform:translateX(-50%);padding:12px 24px 14px;border-radius:22px;background:var(--red);color:#fff;font-size:22px;line-height:1.25;text-align:center;box-shadow:0 5px 0 #0003;opacity:0;transition:opacity .3s;pointer-events:none;width:max-content;max-width:88vw}
+#toast.on{opacity:1}
+#aim{position:fixed;left:50%;bottom:210px;transform:translateX(-50%);height:52px;padding:0 26px;border-radius:26px;background:var(--red);color:#fff;font-size:20px;box-shadow:0 5px 0 #8f2a22}
+</style>
+<div id="bubble" role="status" style="opacity:0"><span id="wishT"></span><i><b id="wishB"></b></i></div>
+<div id="toast" role="status"></div>
+<button id="aim" hidden>지금 놓기</button>
+
+<style>
+.dock{position:fixed;inset:auto 0 0;display:grid;justify-items:center;gap:10px;padding:0 10px calc(12px + env(safe-area-inset-bottom));pointer-events:none}
+.dock>*{pointer-events:auto}
+.temp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:min(500px,100%)}
+.temp button{height:48px;padding:0 16px;border-radius:16px;color:#fff;font-size:17px;white-space:nowrap}
+#hot{background:#d5663a;box-shadow:0 4px 0 #94401f}#cold{background:#4f8fc4;box-shadow:0 4px 0 #2f6592}
+.gauge{background:var(--paper);border-radius:16px;padding:5px 14px 9px;box-shadow:0 4px 0 #0002}
+.gauge p{margin:0;display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
+.gauge p b{font-weight:400;font-size:17px;color:var(--ink)}
+.bar{position:relative;height:12px;border-radius:7px;background:linear-gradient(90deg,#7db8e6,#a9dcd2 45%,#f6c27a 72%,#e0563d)}
+.bar i{position:absolute;top:-2px;bottom:-2px;border:3px solid #fff;border-radius:8px;left:43.750%;width:25%;box-shadow:0 0 0 1.500px var(--ink)}
+.bar b{position:absolute;top:-5px;width:8px;height:22px;margin-left:-4px;border-radius:5px;background:var(--ink)}
+.tray{display:flex;gap:8px;padding:9px;border-radius:22px;background:var(--wood);box-shadow:0 5px 0 var(--woodd);max-width:100%}
+.tray button{position:relative;width:74px;height:78px;flex:0 1 74px;border-radius:15px;background:var(--paper);box-shadow:0 3px 0 #0003;display:grid;justify-items:center;align-content:center;font-size:14px;line-height:1.1}
+.tray img{width:50px;height:46px;object-fit:contain;display:block}
+.tray .locked img{filter:brightness(0);opacity:.22}
+.tray .locked{background:#e6cfbb;color:#6f4a39;cursor:default}
+.tray .sel{outline:4px solid var(--red)}
+@media(max-width:420px){.tray{gap:6px;padding:7px}.tray button{height:70px;font-size:13px}.tray img{width:40px;height:38px}.temp button{padding:0 12px;font-size:16px}.gauge{padding-inline:10px}}
+@media(max-height:480px){#tempT{display:none}.dock{grid-auto-flow:column;align-items:end;justify-content:center}.temp{width:330px}.tray button{height:62px;width:62px}.tray img{width:36px;height:34px}#aim{bottom:92px}}
+</style>
+<style>.temp{display:none!important}#bank{width:min(500px,100%);background:var(--paper);border-radius:18px;padding:8px 10px 10px;text-align:center}#bank div{display:flex;gap:6px;margin-top:6px}#bank button,#plan select,#plan input{flex:1;font:inherit;min-height:44px;border-radius:12px;background:#f4e3d3;border:0;padding:0 8px}#plan select,#plan input{width:100%;margin-bottom:10px}#snow[open] p{color:var(--ink)}@media(max-height:480px){#aim{bottom:180px}}</style>
+<dialog id="plan"><h2>온천 적금</h2><p>목표를 정하면 저축할수록 온천 친구가 늘어요. 시연용이라 실제 돈은 움직이지 않아요.</p><select id="goal" aria-label="목표"><option>여행</option><option>비상금</option><option>내 집</option></select><input id="target" type="number" min="10000" step="10000" value="1000000" aria-label="목표 금액(원)"><button class="go" id="begin">시작하기</button></dialog>
+<dialog id="snow"><h2>폭설이 왔어요</h2><p>예상 못 한 병원비 120,000원이 생겼어요. 온천은 무너지지 않아요.</p><button class="go" id="useFund">비상금으로 넘기기</button><button class="re" id="quest">두 번 입금하는 복구 도전 받기</button></dialog>
+<style>.track{position:relative;height:12px;margin:6px 0 18px;border-radius:8px;background:var(--line)}.track b{display:block;height:100%;border-radius:8px;background:var(--red);transition:width .6s}.track u{position:absolute;top:12px;transform:translateX(-50%);font-size:11px;text-decoration:none;color:var(--soft)}#bank small{display:block;font-size:14px}#note h3{font-weight:400;margin:16px 0 6px}#quests button{display:block;width:100%;min-height:44px;margin-bottom:6px;border-radius:12px;background:#f4e3d3;text-align:left;padding:0 12px}#quests button:disabled{opacity:.5}#guests{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:13px}#guests span{font-size:30px;display:block}@media(max-height:700px){.track u,#nextW{display:none}.track{margin-bottom:2px}}</style>
+<dialog id="note"><h2>저축 수첩</h2><p id="sum"></p><h3>이번 주 도전</h3><div id="quests"></div><button class="re" id="nextWeek">다음 주로 (시연)</button><h3>손님 도감</h3><div id="guests"></div><h3>최근 입금</h3><p id="log"></p><button class="re" id="storm">폭설 일으키기 (시연)</button><button class="go" id="shut">온천으로 돌아가기</button></dialog>
+<footer class="dock">
+  <div id="bank"><span id="bankT"></span><p class="track"><b id="fill"></b><u style="left:20%">25%</u><u style="left:45%">45%</u><u style="left:68%">68%</u></p><small id="nextW"></small><div><button data-pay="10000">+1만 원</button><button data-pay="100000">+10만 원</button><button id="weekly">저축 수첩</button></div></div>
+  <div class="temp">
+    <button id="hot">장작 넣기</button>
+    <div class="gauge"><p><span id="tempT">딱 좋아요</span><b id="tempN">40.0°C</b></p><div class="bar"><i></i><b id="needle"></b></div></div>
+    <button id="cold">눈 넣기</button>
+  </div>
+  <div class="tray" id="tray"></div>
+</footer>
+
+<style>
+dialog{border:0;border-radius:26px;padding:22px 24px 24px;width:min(440px,calc(100vw - 28px));max-height:86vh;overflow:auto;background:var(--paper);color:var(--ink);box-shadow:0 8px 0 #0003}
+dialog::backdrop{background:#2b1c3a88}
+dialog h2{margin:0 0 4px;font-size:32px;font-weight:400;line-height:1.05}
+dialog p{margin:0 0 12px;color:var(--soft)}
+dialog ul{list-style:none;margin:0 0 18px;padding:0}
+dialog li{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:2px solid var(--line)}
+dialog li::before{content:"";flex:none;width:24px;height:24px;border-radius:50%;border:3px solid var(--line)}
+dialog li.ok::before{background:var(--red);border-color:var(--red)}
+dialog li small{display:block;font-size:14px;color:var(--soft)}
+dialog .go{display:block;width:100%;height:50px;border-radius:16px;background:var(--red);color:#fff;font-size:19px;box-shadow:0 4px 0 #8f2a22}
+dialog .re{display:block;margin:14px auto 0;height:44px;padding:0 16px;color:var(--soft);text-decoration:underline}
+</style>
+<dialog id="book"><h2>온천의 추억</h2><p id="bookT"></p><ul id="list"></ul><button class="go" id="close">온천으로 돌아가기</button><button class="re" id="reset">처음부터 다시 하기</button></dialog>
+
+<script>
+{
+const $ = i => document.getElementById(i), cv = $('view');
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ------------------------------------------------ content */
+const ITEMS = {
+  yuzu:    { n: '유자',   at: 0,   h: .29, w: .19 },
+  towel:   { n: '수건',   at: 0,   h: .17, w: .30 },
+  duck:    { n: '오리',   at: 25,  h: .36, w: .19 },
+  blossom: { n: '벚꽃',   at: 45,  h: .12, w: .24 },
+  snowman: { n: '눈사람', at: 100, h: .52, w: .20 }
+};
+const UNLOCKS = [[25, '오리 친구'], [45, '벚꽃 계절과 벚꽃'], [70, '낮과 밤'], [100, '꼬마 눈사람'], [150, '아기 카피바라'], [220, '밤하늘 불꽃놀이']];
+const MOMENTS = [
+  ['pet', '첫 쓰다듬기', '카피바라 머리를 문질러 보세요'],
+  ['s3', '차곡차곡 3단', '머리 위에 3개를 쌓아요'],
+  ['s6', '균형의 달인', '머리 위에 6개를 쌓아요'],
+  ['temp', '첫 저축', '처음으로 입금해요'],
+  ['wish', '마음이 통했어', '부탁을 5번 들어줘요'],
+  ['two', '두 계절 온천', '겨울과 봄을 모두 즐겨요'],
+  ['baby', '아기 카피바라', '하트 150개를 모아요'],
+  ['fire', '온천 불꽃놀이', '하트 220개를 모아요']
+];
+const TIMES = { day: '낮', eve: '저녁', night: '밤' }, SEASONS = { winter: '겨울', spring: '벚꽃' };
+const LOOK = {
+  winter: {
+    day:   { top: [.50,.68,.93], hor: [.90,.93,.99], sun: [.88,.84,.80], sky: [.50,.56,.70], gnd: [.36,.36,.42], lamp: .25, back: [1.12,1.12,1.10], floor: [.93,.95,1] },
+    eve:   { top: [.42,.50,.84], hor: [.87,.81,.93], sun: [.66,.55,.62], sky: [.44,.46,.68], gnd: [.36,.30,.38], lamp: .85, back: [1,1,1], floor: [.92,.92,1] },
+    night: { top: [.05,.07,.20], hor: [.22,.24,.46], sun: [.20,.25,.44], sky: [.15,.18,.34], gnd: [.11,.10,.17], lamp: 1.45, back: [.34,.36,.55], floor: [.80,.84,1] }
+  },
+  spring: {
+    day:   { top: [.52,.77,.93], hor: [1,.91,.91], sun: [.94,.84,.74], sky: [.50,.54,.60], gnd: [.44,.36,.35], lamp: .2, back: [1.15,1.04,1.04], floor: [.99,.86,.84] },
+    eve:   { top: [.94,.60,.62], hor: [1,.87,.74], sun: [.92,.62,.44], sky: [.50,.40,.50], gnd: [.42,.30,.30], lamp: .8, back: [1.18,.86,.88], floor: [.98,.80,.76] },
+    night: { top: [.10,.07,.22], hor: [.42,.26,.44], sun: [.26,.24,.42], sky: [.20,.17,.32], gnd: [.15,.11,.16], lamp: 1.45, back: [.46,.36,.54], floor: [.86,.68,.76] }
+  }
+};
+
+/* ------------------------------------------------ saved state */
+const KEY = 'capyBank1';
+const fresh = () => ({ total: 0, season: 'winter', time: 'eve', temp: 38.2, stack: [], done: {}, wishes: 0, seen: { winter: 1 }, best: 0, intro: 0, goal: '', target: 1000000, saved: 0, fund: 150000, week: 1, done: 0, quest: 0, q: [], log: [], guests: {}, streak: 0 });
+let G = fresh();
+const plain = () => JSON.parse(JSON.stringify(G));
+function take(s) {
+  if (!s || typeof s !== 'object') return;
+  const f = fresh();
+  for (const k in f) if (typeof s[k] === typeof f[k]) f[k] = s[k];
+  if (!SEASONS[f.season]) f.season = 'winter';
+  if (!TIMES[f.time]) f.time = 'eve';
+  f.stack = (Array.isArray(f.stack) ? f.stack : []).filter(s => s && ITEMS[s.k]).map(s => ({ k: s.k, x: +s.x || 0, z: +s.z || 0, r: +s.r || 0 }));
+  G = f;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} }
+
+/* ------------------------------------------------ matrices (column major) */
+const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3]; return o; };
+const persp = (f, a, n, z) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t/a,0,0,0, 0,t,0,0, 0,0,(z+n)/(n-z),-1, 0,0,2*z*n/(n-z),0]); };
+const orthoM = (s, n, z) => new Float32Array([1/s,0,0,0, 0,1/s,0,0, 0,0,-2/(z-n),0, 0,0,-(z+n)/(z-n),1]);
+const sub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]], dot = (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const norm = a => { const l = Math.hypot(...a) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+const look = (e, t) => { const z = norm(sub(e, t)), x = norm(cross([0,1,0], z)), y = cross(z, x); return new Float32Array([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,e),-dot(y,e),-dot(z,e),1]); };
+/* translate * rotY * rotZ * scale */
+const place = (p, ry = 0, rz = 0, s = 1, sy = s) => { const c = Math.cos(ry), d = Math.sin(ry), a = Math.cos(rz), b = Math.sin(rz); return new Float32Array([c*a*s, b*s, -d*a*s, 0, -c*b*sy, a*sy, d*b*sy, 0, d*s, 0, c*s, 0, p[0], p[1], p[2], 1]); };
+
+/* ------------------------------------------------ WebGL */
+const gl = cv.getContext('webgl2', { antialias: true, alpha: false });
+const VS = `#version 300 es
+layout(location=0)in vec4 p;layout(location=1)in vec4 n;layout(location=2)in vec4 c;
+uniform mat4 VP,M,L;uniform float S;out vec3 W,N;out vec4 C,H;out float O;
+void main(){vec4 w=M*vec4(p.xyz*S,1.);W=w.xyz;N=mat3(M)*n.xyz;C=c;O=p.w;H=L*vec4(W+normalize(N)*.03,1.);gl_Position=VP*w;}`;
+const FS = `#version 300 es
+precision highp float;precision highp sampler2DShadow;
+in vec3 W,N;in vec4 C,H;in float O;out vec4 o;
+uniform vec3 E,sunD,sun,sky,gnd,tint,hor,wat,lp[3];uniform float lamp,T,lit,mode,far;uniform vec4 rip[6];uniform sampler2DShadow sh;
+float shade(){vec3 q=H.xyz*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.||q.z>1.)return 1.;float s=0.;vec2 e=1.3/vec2(textureSize(sh,0));
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(sh,vec3(q.xy+vec2(i,j)*e,q.z-.0016));return s/9.;}
+void main(){
+ if(mode==3.&&dot(W.xz,-normalize(E.xz))>11.1)discard;
+ vec3 b=pow(C.rgb,vec3(2.2)),nn=normalize(N),v=normalize(E-W);
+ if(mode==1.){o=vec4(pow(b*tint+b*C.a*lamp*.7,vec3(.4545)),1.);return;}
+ float spec=0.;
+ if(mode==2.){
+  vec2 g=vec2(cos(W.x*3.1+T*.9)+.7*cos(W.x*5.+W.z*4.-T*1.3),cos(W.z*3.7-T*.8)+.7*cos(W.z*5.-W.x*3.+T*1.1))*.045;
+  float foam=0.;
+  for(int i=0;i<6;i++){vec2 d=W.xz-rip[i].xy;float a=T-rip[i].z,r=length(d)+.001;if(a<2.5&&a>0.){float w=exp(-pow((r-a*.9)*6.,2.))*(1.-a/2.5)*rip[i].w;g+=d/r*w*.5*cos((r-a*.9)*18.);foam+=w*.22;}}
+  nn=normalize(vec3(-g.x,1.,-g.y));b=wat+foam;
+  float f=pow(1.-max(dot(nn,v),0.),3.);b=mix(b,hor*hor,f*.55);
+  spec=pow(max(dot(nn,normalize(sunD+v)),0.),90.)*.5;
+ }
+ float s=shade(),d=clamp(dot(nn,sunD)*.8+.2,0.,1.);
+ vec3 l=sun*d*mix(.12,1.,s)+mix(gnd,sky,nn.y*.5+.5)*mix(1.,O,.95);
+ for(int i=0;i<3;i++){vec3 q=lp[i]-W;float r=dot(q,q);float k=clamp(dot(nn,q/sqrt(r))*.65+.35,0.,1.)/(1.+r*1.5);l+=vec3(1.,.56,.22)*lamp*k*2.1*mix(1.,O,.6);
+  if(mode==2.)spec+=lamp*.35*pow(max(dot(reflect(-v,nn),normalize(q)),0.),40.);}
+ vec3 c=b*tint*l;
+ c+=b*pow(1.-max(dot(nn,v),0.),2.5)*(sky*.35+vec3(.10,.05,.02))*O;
+ c+=b*C.a*(.55+lamp*.75);
+ c+=spec*vec3(1.,.86,.66);
+ c+=lit*vec3(.16,.10,.06);
+ c=pow(min(c,mix(c,1.-exp(-c*1.35),smoothstep(.7,1.3,max(c.r,max(c.g,c.b))))),vec3(.4545));
+ if(mode==3.)c=mix(c,hor,smoothstep(5.,far,length(W.xz)));
+ o=vec4(c,1.);}`;
+const VQ = `#version 300 es
+out vec2 u;void main(){u=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(u*2.-1.,.9999,1.);}`;
+const FQ = `#version 300 es
+precision highp float;in vec2 u;out vec4 o;uniform vec3 top,hor;uniform float hy,star,T,asp;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+void main(){float t=clamp((u.y-hy)/max(1.-hy,.12),0.,1.);vec3 c=mix(hor,top,pow(t,.8));
+ vec2 g=vec2(u.x*asp,u.y)*26.,i=floor(g);float r=h(i);if(r>.86){vec2 q=fract(g)-.5-.35*(vec2(h(i+3.),h(i+7.))-.5);c+=star*t*smoothstep(.10,.0,length(q))*(.6+.4*sin(T*2.+r*99.));}
+ o=vec4(c,1.);}`;
+const VP_ = `#version 300 es
+layout(location=0)in vec3 p;layout(location=1)in vec4 c;layout(location=2)in vec3 s;
+uniform mat4 VP;uniform float px;out vec4 C;out vec2 Q;
+void main(){gl_Position=VP*vec4(p,1.);gl_PointSize=clamp(s.x*px/gl_Position.w,1.,400.);C=c;Q=s.yz;}`;
+const FP_ = `#version 300 es
+precision highp float;in vec4 C;in vec2 Q;out vec4 o;
+void main(){vec2 p=gl_PointCoord*2.-1.;float a,s=sin(Q.y),c=cos(Q.y);
+ if(Q.x<.5)a=pow(max(0.,1.-dot(p,p)),1.6);
+ else if(Q.x<1.5)a=smoothstep(1.,.75,length(p));
+ else if(Q.x<2.5){p=mat2(c,s,-s,c)*p;p.y*=1.7;a=smoothstep(.95,.75,length(p)+.25*p.x);}
+ else{p.y=-p.y;p*=1.15;p.y-=.12;float x=abs(p.x);vec2 q=vec2(x,p.y);float d=(q.y+q.x>.95)?length(q-vec2(.45,.42))-.52:max(length(vec2(x,max(p.y,-9.))-vec2(.0,.0))*.0,(x-p.y-.98)*.7071);
+  if(q.y>.42)d=length(q-vec2(.45,.42))-.5;a=smoothstep(.05,-.05,d);}
+ if(a<.01)discard;o=vec4(C.rgb,C.a*a);}`;
+const VSH = `#version 300 es
+layout(location=0)in vec4 p;uniform mat4 L,M;uniform float S;void main(){gl_Position=L*M*vec4(p.xyz*S,1.);}`;
+const FSH = `#version 300 es
+precision mediump float;void main(){}`;
+function prog(v, f) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+    const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h);
+    if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h));
+    gl.attachShader(p, h);
+  }
+  gl.linkProgram(p);
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[a] = gl.getUniformLocation(p, a); }
+  return { p, u };
+}
+let pMain, pSky, pPart, pShadow, shTex, shFb, partBuf, partVao, ground;
+const SH = Math.min(innerWidth, innerHeight) < 600 ? 1024 : 2048, MESH = {};
+function upload(v, stride, idx, wide, s) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.SHORT, true, 16, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.BYTE, true, 16, 8);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  return { vao, n: idx.byteLength / (wide ? 4 : 2), t: wide ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, s };
+}
+const bytes = b => { const s = atob(b), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+function initGL(models) {
+  pMain = prog(VS, FS); pSky = prog(VQ, FQ); pPart = prog(VP_, FP_); pShadow = prog(VSH, FSH);
+  for (const m of models) MESH[m.name] = upload(bytes(m.v), 16, bytes(m.f), m.w === 4, m.s);
+  const g = new DataView(new ArrayBuffer(64)), R = 40;
+  [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([x, z], i) => { g.setInt16(i*16, x*32767, true); g.setInt16(i*16+4, z*32767, true); g.setInt16(i*16+6, 32767, true); g.setInt8(i*16+9, 127); g.setUint32(i*16+12, 0x00ffffff, true); });
+  ground = upload(g, 16, new Uint16Array([0,2,1,0,3,2]), false, R);
+  shTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, shTex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SH, SH);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  shFb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, shFb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shTex, 0);
+  gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  partVao = gl.createVertexArray(); gl.bindVertexArray(partVao); partBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, MAXP * 40, gl.DYNAMIC_DRAW);
+  [[3,0],[4,12],[3,28]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, o); });
+  gl.bindVertexArray(null);
+  gl.enable(gl.DEPTH_TEST);
+}
+
+/* ------------------------------------------------ particles */
+const MAXP = 1100, parts = [], pdata = new Float32Array(MAXP * 10);
+function spawn(o) { if (parts.length < MAXP - 220) parts.push(Object.assign({ v: [0,0,0], a: 0, life: 1, t: 0, size: .1, grow: 0, col: [1,1,1,1], shape: 0, rot: 0, spin: 0, g: 0 }, o)); }
+const weather = Array.from({ length: calm ? 50 : 190 }, () => ({ p: [rnd(-6,6), rnd(0,6), rnd(-5,4)], k: Math.random(), r: rnd(0,6) }));
+function heartBurst(n, p) { for (let i = 0; i < Math.min(n, 9); i++) spawn({ p: [p[0]+rnd(-.35,.35), p[1]+rnd(0,.2), p[2]+rnd(-.2,.2)], v: [rnd(-.3,.3), rnd(.7,1.2), rnd(-.1,.1)], life: rnd(1.1,1.7), size: rnd(.16,.26), col: [.92,.27,.27,1], shape: 3, g: -.25 }); }
+function splash(x, z, k = 1) {
+  ripple(x, z, k);
+  for (let i = 0; i < 14; i++) { const a = rnd(0, 6.3), s = rnd(.3,.9) * k; spawn({ p: [x, .55, z], v: [Math.cos(a)*s, rnd(1.1,2.1)*k, Math.sin(a)*s], life: .7, size: rnd(.05,.1), col: [.88,1,.99,.9], shape: 1, g: -5 }); }
+  sound('splash');
+}
+const rips = new Float32Array(24).fill(-99); let ripI = 0;
+function ripple(x, z, k = 1) { rips.set([x, z, now, k], (ripI++ % 6) * 4); }
+
+/* ------------------------------------------------ sound */
+let AC, master, on = false;
+function audio() {
+  if (AC) return;
+  AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .5; master.connect(AC.destination);
+  const n = AC.sampleRate * 3, b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); let l = 0;
+  for (let i = 0; i < n; i++) { l = l * .97 + (Math.random()*2-1) * .03; d[i] = l * 3.2; }
+  for (let i = 0; i < 4000; i++) d[i] = mix(d[n-4000+i], d[i], i/4000);
+  const s = AC.createBufferSource(); s.buffer = b; s.loop = true;
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .5;
+  const g = AC.createGain(); g.gain.value = .22; s.connect(f).connect(g).connect(master); s.start();
+  noise = b;
+}
+let noise, noteI = 0, nextTune = 0;
+const SCALE = [392, 440, 523.25, 587.33, 659.25, 783.99, 880];
+function pluck(f, t = 0, v = .2, d = 1.1) { const a = AC.currentTime + t, o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(v, a+.012); g.gain.exponentialRampToValueAtTime(.001, a+d); o.connect(g).connect(master); o.start(a); o.stop(a+d); }
+function sound(k) {
+  if (!on || !AC) return;
+  if (k === 'heart') pluck(SCALE[noteI++ % 7] * 2, 0, .07, .6);
+  if (k === 'put') { pluck(196, 0, .3, .25); pluck(392, .03, .12, .4); }
+  if (k === 'good') [0,2,4,6].forEach((n, i) => pluck(SCALE[n], i*.09, .16));
+  if (k === 'splash' || k === 'boom') { const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(); s.buffer = noise; f.type = 'lowpass'; f.frequency.value = k === 'boom' ? 320 : 1900; g.gain.setValueAtTime(k === 'boom' ? 1 : .9, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + (k === 'boom' ? .9 : .4)); s.connect(f).connect(g).connect(master); s.start(0, Math.random()*2, 1); }
+}
+
+/* ------------------------------------------------ game */
+const HOME = [.80, .5, .08], YAW = -133 * Math.PI / 180, TOP = 1.40;
+const WMIN = 36, WMAX = 44, LO = 39.5, HI = 41.5;
+let now = 0, last = 0, mood = 45, petE = 100, petD = 0, petting = 0, heat = 0, idle = 0, wobble = 0, shake = 0, joy = 0, eyes = 0, blink = 3, good = 0, drip = 0;
+let hold = null, wish = null, wishIn = 7, floaters = [], falling = [], fire = 0, look_ = 0, shown = '';
+const cam = { yaw: 0, el: .30, zoom: 1, y: 0, vy: 0 };
+const has = n => G.total >= n;
+const headTop = () => HOME[1] + TOP;
+const stackH = () => G.stack.reduce((h, s) => h + ITEMS[s.k].h, 0);
+
+let toastT;
+function toast(t, ms = 2300) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
+function moment(k) { if (G.done[k]) return; G.done[k] = 1; const m = MOMENTS.find(m => m[0] === k); setTimeout(() => toast('새로운 추억: ' + m[1]), 700); }
+function gain(n, p, bank) {
+  if (!bank) { heartBurst(n + 1, p || [HOME[0] - .3, headTop() - .1, HOME[2] + .4]); sound('heart'); return; }
+  const was = G.total; G.total += n;
+  heartBurst(n + 1, p || [HOME[0] - .3, headTop() - .1, HOME[2] + .4]); sound('heart');
+  for (const [at, name] of UNLOCKS) if (was < at && G.total >= at) {
+    setTimeout(() => { toast(name + ' 열렸어요!', 3200); sound('good'); }, 300);
+    if (at === 150) { moment('baby'); splash(-.55, .8, 1); }
+    if (at === 220) { moment('fire'); setTimeout(show, 1800); }
+  }
+  hud(); save();
+}
+function show() { G.time = 'night'; fire = 16; cam.el = .13; toast('밤하늘에 불꽃이 피어요', 3200); hud(); }
+
+/* petting */
+function stroke(d) {
+  idle = 0; petting = .35;
+  if (petE < 6) { if (!shake) { shake = 1; toast('간지러워요! 잠깐 쉴래요'); if (G.stack.length) setTimeout(() => topple(Math.max(0, G.stack.length - 2)), 250); } return; }
+  petD += d; joy = Math.min(1, joy + d * .003);
+  if (petD > 230) { petD = 0; petE -= 9; mood = Math.min(100, mood + 3); gain(1); moment('pet'); if (wish && wish.k === 'pet' && ++wish.n >= 4) grant(); }
+}
+
+/* stacking */
+function choose(k) {
+  if (!has(ITEMS[k].at)) { toast('하트 ' + ITEMS[k].at + '개를 모으면 열려요'); return; }
+  if (hold && hold.k === k) { hold = null; hud(); return; }
+  if (G.stack.length >= 10) { toast('더는 못 올려요. 정말 대단해요!'); return; }
+  hold = { k, t: rnd(0, 6), s: 1.5 + G.stack.length * .17 }; idle = 0; hud();
+}
+const swing = () => Math.sin(hold.t) * (.42 + Math.min(.3, G.stack.length * .04));
+function drop() {
+  if (!hold) return;
+  const o = swing(), r = [Math.cos(cam.yaw), -Math.sin(cam.yaw)], t = G.stack[G.stack.length - 1], bx = t ? t.x : 0, bz = t ? t.z : 0;
+  const dx = r[0]*o - bx, dz = r[1]*o - bz, off = Math.hypot(dx, dz), room = t ? (ITEMS[t.k].w + ITEMS[hold.k].w) * .62 : .36, k = hold.k;
+  falling.push({ k, p: [HOME[0] + r[0]*o, headTop() + stackH() + .75, HOME[2] + r[1]*o], v: 0, to: headTop() + stackH(), off, room, x: r[0]*o, z: r[1]*o, r: rnd(-.5,.5) });
+  hold = null; hud();
+}
+function land(f) {
+  if (f.off > f.room) { f.miss = 1; f.vx = Math.sign(f.x || 1) * .9; f.v = .6; wobble = Math.min(1, wobble + .4); return; }
+  const near = f.off < .06; if (near) { const t = G.stack[G.stack.length-1]; f.x = t ? t.x : 0; f.z = t ? t.z : 0; }
+  G.stack.push({ k: f.k, x: f.x, z: f.z, r: f.r });
+  const n = G.stack.length; G.best = Math.max(G.best, n); wobble = Math.min(1, wobble + (near ? .15 : .15 + f.off)); joy = .6; sound('put');
+  let cx = 0; G.stack.forEach((s, i) => cx += Math.hypot(s.x, s.z) * (i + 1)); cx /= n * (n + 1) / 2;
+  if (n > 2 && cx > .30) { toast('어어, 기울어요!'); setTimeout(() => topple(1), 420); return; }
+  gain(Math.min(n, 6) + (near ? 2 : 0), [HOME[0], f.to + .3, HOME[2]]); mood = Math.min(100, mood + 2);
+  if (near) toast('완벽해요!', 1300);
+  if (n >= 3) moment('s3'); if (n >= 6) moment('s6');
+  if (wish && ((wish.k === 'item' && wish.i === f.k) || (wish.k === 'tall' && n >= 3))) grant();
+}
+function topple(from) {
+  let h = headTop(); G.stack.forEach((s, i) => { if (i >= from) falling.push({ k: s.k, miss: 1, p: [HOME[0]+s.x, h, HOME[2]+s.z], v: rnd(.6,1.4), vx: -rnd(.7,1.5), vz: rnd(.35,.9), r: s.r }); h += ITEMS[s.k].h; });
+  G.stack.length = Math.min(G.stack.length, from); hud(); save();
+}
+
+/* wishes */
+function ask() {
+  const own = Object.keys(ITEMS).filter(k => has(ITEMS[k].at)), pool = ['pet', 'item', 'item', 'quiet'];
+  if (G.stack.length < 3) pool.push('tall');
+  
+  let k; do k = pool[Math.random() * pool.length | 0]; while (k === shown); shown = k;
+  const i = own[Math.random() * own.length | 0];
+  wish = { k, i, t: 45, n: 0, text: { pet: '머리 쓰다듬어 줄래?', item: ITEMS[i].n + ' 하나 올려 줘', quiet: '6초만 조용히 쉬고 싶어', tall: '머리 위에 3개 쌓아 줘!', warm: '물이 더 따뜻하면 좋겠어', cool: '물이 조금 뜨거운걸' }[k] };
+  if (k === 'item' && G.stack.length > 7) wish = null;
+}
+function grant() { wish = null; wishIn = rnd(9, 15); G.wishes++; mood = Math.min(100, mood + 12); joy = 1; toast('고마워!'); sound('good'); gain(6); if (G.wishes >= 5) moment('wish'); }
+
+/* ------------------------------------------------ HUD */
+const ICON = {};
+function hud() {
+  $('hearts').textContent = G.total;
+  const i = UNLOCKS.findIndex(u => G.total < u[0]), lo = i > 0 ? UNLOCKS[i-1][0] : 0;
+  $('next').style.width = (i < 0 ? 100 : (G.total - lo) / (UNLOCKS[i][0] - lo) * 100) + '%';
+  $('nextT').textContent = i < 0 ? '온천이 완성됐어요' : UNLOCKS[i][0] - G.total + '개 더: ' + UNLOCKS[i][1];
+  $('season').textContent = SEASONS[G.season]; $('season').className = has(45) ? '' : 'locked';
+  $('time').textContent = TIMES[G.time]; $('time').className = has(70) ? '' : 'locked';
+  $('season').setAttribute('aria-label', '계절 바꾸기, 지금은 ' + SEASONS[G.season]); $('time').setAttribute('aria-label', '시간 바꾸기, 지금은 ' + TIMES[G.time]);
+  $('cold').textContent = G.season === 'winter' ? '눈 넣기' : '찬물 넣기';
+  $('tray').querySelectorAll('button').forEach(b => { const k = b.dataset.k, ok = has(ITEMS[k].at); b.className = (ok ? '' : 'locked') + (hold && hold.k === k ? ' sel' : ''); b.lastChild.textContent = ok ? ITEMS[k].n : '하트 ' + ITEMS[k].at; });
+  $('aim').hidden = !hold;
+}
+function buildTray() {
+  $('tray').replaceChildren(...Object.keys(ITEMS).map(k => { const b = document.createElement('button'), m = new Image(), s = document.createElement('span'); b.dataset.k = k; b.id = 'item-' + k; m.src = ICON[k]; m.alt = ''; b.append(m, s); b.onclick = () => choose(k); return b; }));
+}
+function openBook() {
+  $('bookT').textContent = '모은 추억 ' + MOMENTS.filter(m => G.done[m[0]]).length + ' / ' + MOMENTS.length + ', 가장 높이 쌓은 기록 ' + G.best + '단';
+  $('list').replaceChildren(...MOMENTS.map(m => { const l = document.createElement('li'), d = document.createElement('div'), s = document.createElement('small'); l.className = G.done[m[0]] ? 'ok' : ''; d.textContent = m[1]; s.textContent = m[2]; d.append(s); l.append(d); return l; }));
+  $('reset').textContent = '처음부터 다시 하기'; $('book').showModal(); $('book').scrollTop = 0;
+}
+
+/* ------------------------------------------------ input */
+const ptr = new Map(); let mode = '', px0 = 0, moved = 0, pinch = 0;
+let camVP, camEye, H = 1, Wd = 1;
+function project(p) { const m = camVP, w = m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15]; return [((m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12])/w*.5+.5)*Wd, (.5-(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13])/w*.5)*H, w]; }
+function onCapy(x, y) { const a = project([HOME[0]-.1, HOME[1]+.72, HOME[2]+.1]), r = H / a[2] * 1.72; return ((x-a[0])/(r*1.0))**2 + ((y-a[1])/(r*.84))**2 < 1; }
+cv.addEventListener('pointerdown', e => {
+  if (!camVP) return;
+  cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
+  if (ptr.size === 2) { mode = 'pinch'; const [a, b] = [...ptr.values()]; pinch = Math.hypot(a[0]-b[0], a[1]-b[1]); return; }
+  if (hold) { drop(); mode = ''; return; }
+  mode = onCapy(e.clientX, e.clientY) ? 'pet' : 'orbit';
+  if (mode === 'pet') { petting = .3; idle = 0; }
+});
+cv.addEventListener('pointermove', e => {
+  const q = ptr.get(e.pointerId);
+  if (!q) { if (camVP) cv.className = onCapy(e.clientX, e.clientY) ? 'pet' : ''; return; }
+  const dx = e.clientX - q[0], dy = e.clientY - q[1]; ptr.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+  if (mode === 'pet' && onCapy(e.clientX, e.clientY)) { stroke(Math.hypot(dx, dy)); look_ = clamp((e.clientX - project(HOME)[0]) / 400, -.2, .2); }
+  if (mode === 'orbit') { cam.yaw = clamp(cam.yaw - dx * .005, -.8, .8); cam.el = clamp(cam.el + dy * .004, .10, .85); }
+  if (mode === 'pinch' && ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]); cam.zoom = clamp(cam.zoom * pinch / d, .55, 1.35); pinch = d; }
+});
+const up = e => {
+  if (ptr.delete(e.pointerId) && mode === 'orbit' && moved < 6 && e.type === 'pointerup') { const w = waterAt(e.clientX, e.clientY); if (w) { ripple(w[0], w[1], .8); idle = 0; } }
+  if (!ptr.size) mode = '';
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clamp(cam.zoom * (1 + e.deltaY * .001), .55, 1.35); }, { passive: false });
+function waterAt(x, y) { let best = null, bd = 900; for (let a = -1.9; a < 1.9; a += .16) for (let b = -.8; b < 1.9; b += .16) { const q = project([a, .5, b]), d = (q[0]-x)**2 + (q[1]-y)**2; if (d < bd && (a/2.0)**2 + (b/1.8)**2 < 1) { bd = d; best = [a, b]; } } return best; }
+function addHeat() { heat = clamp(heat + 1.1, -4, 4); idle = 0; falling.push({ k: 'log', miss: 1, p: [-.7, 2.3, 1.1], v: .4, vx: 0, vz: 0, r: rnd(0,3), gone: 1 }); }
+function addCold() { heat = clamp(heat - 1.1, -4, 4); idle = 0; for (let i = 0; i < 16; i++) spawn({ p: [-.6+rnd(-.35,.35), 2.2+rnd(-.3,.3), .9+rnd(-.3,.3)], v: [0,-1,0], life: .62, size: rnd(.08,.18), col: G.season === 'winter' ? [1,1,1,1] : [.62,.85,1,.9], shape: 1, g: -6 }); setTimeout(() => splash(-.6, .9, .7), 560); }
+$('hot').onclick = addHeat; $('cold').onclick = addCold; $('aim').onclick = drop; $('album').onclick = openBook; $('close').onclick = () => $('book').close();
+$('reset').onclick = e => { if (e.target.textContent.startsWith('정말')) { G = fresh(); floaters = []; falling = []; wish = hold = null; wishIn = 7; mood = 45; save(); hud(); bankHud(); $('book').close(); $('plan').showModal(); } else e.target.textContent = '정말 지울까요? 한 번 더 누르세요'; };
+$('season').onclick = () => { if (!has(45)) return toast('하트 45개를 모으면 봄이 와요'); G.season = G.season === 'winter' ? 'spring' : 'winter'; G.seen[G.season] = 1; if (G.seen.spring && G.seen.winter) moment('two'); toast(G.season === 'winter' ? '눈 내리는 삿포로' : '벚꽃이 활짝 폈어요'); hud(); save(); };
+$('time').onclick = () => { if (!has(70)) return toast('하트 70개를 모으면 열려요'); const t = Object.keys(TIMES); G.time = t[(t.indexOf(G.time) + 1) % 3]; hud(); save(); if (G.time === 'night' && has(220)) show(); };
+$('snd').onclick = () => { audio(); on = !on; AC.resume(); master.gain.value = on ? .5 : 0; $('snd').textContent = on ? '소리 끄기' : '소리 켜기'; $('snd').setAttribute('aria-pressed', on); };
+addEventListener('keydown', e => {
+  if ($('book').open || $('plan').open || $('note').open || $('snow').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), i = '12345'.indexOf(k);
+  if (i >= 0) choose(Object.keys(ITEMS)[i]);
+  else if (k === ' ' && hold) { e.preventDefault(); drop(); }
+  else if (k === 'p') stroke(40); else if (k === 'q') addHeat(); else if (k === 'e') addCold();
+  else if (k === 'arrowleft') cam.yaw = clamp(cam.yaw - .08, -.8, .8); else if (k === 'arrowright') cam.yaw = clamp(cam.yaw + .08, -.8, .8);
+});
+
+/* ------------------------------------------------ simulation */
+function step(dt) {
+  now += dt; idle += dt;
+  // water temperature drifts down, logs and snow push it
+  const d = clamp(heat, -1.3 * dt, 1.3 * dt); heat -= d; G.temp = clamp(G.temp + d - dt * (G.season === 'winter' ? .055 : .04), WMIN, WMAX);
+  const nice = G.temp >= LO && G.temp <= HI;
+  mood = clamp(mood + dt * (nice ? .9 : G.temp > 42.8 ? -2.2 : -.5), 5, 100);
+  good = nice ? good + dt : 0; G.temp = 40.5;
+  if (nice && mood > 30 && (drip += dt * (.4 + mood / 100)) > 7) { drip = 0; gain(1); }
+  petE = Math.min(100, petE + dt * 7); petting = Math.max(0, petting - dt); joy = Math.max(0, joy - dt * .5); wobble = Math.max(0, wobble - dt * .35); shake = Math.max(0, shake - dt * 1.1);
+  look_ *= Math.exp(-dt * (petting ? 0 : 2));
+  // wishes
+  if (wish) {
+    wish.t -= dt;
+    if (wish.k === 'warm' && G.temp > 40.6) grant(); else if (wish.k === 'cool' && G.temp < 40.2) grant(); else if (wish.k === 'quiet' && idle > 6) grant();
+    else if (wish.t <= 0) { wish = null; wishIn = rnd(6, 10); }
+  } else if ((wishIn -= dt) < 0 && !fire && G.intro) ask();
+  // eyes
+  blink -= dt; if (blink < 0) blink = rnd(2.5, 5);
+  eyes = mix(eyes, (wish || hold || shake || G.temp > 42.8) && !petting && joy < .5 && blink > .13 ? 1 : 0, 1 - Math.exp(-dt * 26));
+  if (hold) hold.t += dt * hold.s;
+  // falling things
+  for (const f of falling) {
+    f.v -= 7.5 * dt; f.p[1] += f.v * dt;
+    if (!f.miss) { if (f.p[1] <= f.to) { f.dead = 1; if (Math.abs(f.to - headTop() - stackH()) > .02) f.to = headTop() + stackH(); land(f); if (f.miss) { f.dead = 0; f.vz = .7; } } continue; }
+    f.p[0] += (f.vx || 0) * dt; f.p[2] += (f.vz || 0) * dt; f.r += dt * 2;
+    if (f.p[1] < .52) {
+      f.dead = 1; let x = f.p[0], z = f.p[2]; const l = Math.hypot(x / 1.75, (z - .35) / 1.45); if (l > 1) { x /= l; z = .35 + (z - .35) / l; }
+      if (Math.hypot(x - HOME[0], z - HOME[2]) < 1.15) { const a = Math.atan2(z - HOME[2] + .3, x - HOME[0] - .6); x = HOME[0] + Math.cos(a) * 1.25; z = HOME[2] + Math.sin(a) * 1.25; }
+      splash(x, z, f.gone ? .8 : .9); if (!f.gone) floaters.push({ k: f.k, x, z, vx: -.12, vz: .05, r: f.r, t: 0 });
+    }
+  }
+  falling = falling.filter(f => !f.dead);
+  for (const f of floaters) {
+    f.t += dt; f.x += f.vx * dt; f.z += f.vz * dt; f.r += dt * .15;
+    const l = Math.hypot(f.x / 1.75, (f.z - .4) / 1.35); if (l > 1) { f.x /= l; f.z = .4 + (f.z - .4) / l; f.vx *= -.8; f.vz = -f.vz * .8 + rnd(-.03,.03); }
+    const dx = f.x - HOME[0], dz = f.z - HOME[2], r = Math.hypot(dx, dz); if (r < 1.2) { f.x = HOME[0] + dx/r*1.2; f.z = HOME[2] + dz/r*1.2; f.vx = dx/r*.1; f.vz = dz/r*.1; }
+  }
+  if (floaters.length > 9) floaters.shift();
+  floaters = floaters.filter(f => f.t < 40);
+  // steam rises more when the water is hotter
+  if (Math.random() < dt * (calm ? 2 : 3 + (G.temp - WMIN) * 1.3)) spawn({ p: [rnd(-1.6,1), .55, rnd(-.5,1.3)], v: [rnd(-.04,.08), rnd(.22,.42), 0], life: rnd(2.6,4), size: rnd(.4,.7), grow: .32, col: [1,.97,.95,.17], shape: 0 });
+  if (Math.random() < dt * .5) ripple(rnd(-1.4,.2), rnd(0,1.4), .35);
+  if (joy > .2 && Math.random() < dt * 2) ripple(HOME[0] - .7, HOME[2] + .7, .5);
+  if (fire > 0) {
+    fire -= dt;
+    if (Math.random() < dt * 1.7) { const a = cam.yaw, x = rnd(-4.5,4.5), y = rnd(3.2,5.2), p = [x*Math.cos(a) - 8*Math.sin(a), y, -x*Math.sin(a) - 8*Math.cos(a)], c = [[1,.45,.5],[1,.8,.35],[.5,.85,1],[.8,.6,1],[1,.95,.85]][Math.random()*5|0]; for (let i = 0; i < 64; i++) { const z = rnd(-1,1), q = Math.sqrt(1-z*z), b = rnd(0,6.3), s = rnd(1.1,1.35); spawn({ p: [...p], v: [q*Math.cos(b)*s, z*s, q*Math.sin(b)*s], life: rnd(1.1,1.7), size: .13, col: [...c,1], shape: 0, g: -.55 }); } sound('boom'); }
+  } else fire = 0;
+  for (let i = parts.length; i--;) { const q = parts[i]; q.t += dt; if (q.t > q.life) { parts.splice(i, 1); continue; } q.v[1] += q.g * dt; for (let k = 0; k < 3; k++) q.p[k] += q.v[k] * dt; }
+  for (const w of weather) {
+    const sp = G.season === 'winter' ? .45 + w.k * .35 : .28 + w.k * .2; w.p[1] -= sp * dt; w.p[0] += Math.sin(now * .7 + w.r * 3) * .18 * dt + (G.season === 'spring' ? .22 * dt : .04 * dt); w.r += dt * (G.season === 'spring' ? .9 : 0);
+    if (w.p[1] < -.1) { w.p[1] = 6; w.p[0] = rnd(-6,6); w.p[2] = rnd(-5,4); }
+  }
+  if (on && AC && AC.currentTime > nextTune) { nextTune = AC.currentTime + rnd(3.5, 7); const a = Math.random()*4|0; [0,2,1,3].slice(0, 2 + (Math.random()*3|0)).forEach((n, i) => pluck(SCALE[a+n] / 2, i * .42, .09, 2.2)); }
+}
+
+/* ------------------------------------------------ drawing */
+let mood_ = null;
+function lookNow(dt) { const t = LOOK[G.season][G.time]; if (!mood_) mood_ = JSON.parse(JSON.stringify(t)); const k = 1 - Math.exp(-dt * 2.5); for (const a in t) if (Array.isArray(t[a])) mood_[a] = mood_[a].map((v, i) => mix(v, t[a][i], k)); else mood_[a] = mix(mood_[a], t[a], k); return mood_; }
+const LAMPS = new Float32Array([-.12,2.05,-.30, .65,1.85,-1.45, -1.92,1.45,.72]);
+const SUN = norm([-.55, .95, .62]);
+function scene() {
+  const L = [], put = (m, M, o) => L.push({ m: MESH[m], M, ...o }), I = place([0,0,0]);
+  put(G.season, I);
+  const br = Math.sin(now * 1.5), sq = petting ? .022 * Math.sin(now * 9) : 0, sh = shake ? Math.sin(now * 34) * .09 * shake : 0;
+  const hot = clamp((G.temp - 41.8) / 1.6, 0, 1), tint = [1 + hot * .06, 1 - hot * .20, 1 - hot * .22];
+  const y = HOME[1] + br * .012 - (joy > .3 ? .02 : 0), lean = Math.sin(now * .8) * .008 + sh * .25, C = place([HOME[0], y, HOME[2]], YAW + look_ + sh, lean, 1 + br * .004 - sq * .4, 1 + br * .008 + sq);
+  put('capy', C, { tint, lit: joy * .5 }); put(eyes > .5 ? 'eyesOpen' : 'eyesShut', C);
+  if (has(150)) { const a = now * .22, bx = -.62 + Math.sin(a) * .16, bz = .92 + Math.cos(a * 1.3) * .10, by = .47 + Math.sin(now * 2) * .012, B = place([bx, by, bz], -.6 + Math.sin(a) * .5, 0, .44); put('capy', B); put(now % 6 > 5.8 || petting ? 'eyesShut' : 'eyesOpen', B); put('yuzu', place([bx, by + .60, bz], 0, 0, .62)); }
+  let h = headTop() + br * .015; const sway = (.012 + wobble * .06) * Math.sin(now * (2.2 + wobble * 3)) + sh * .5;
+  G.stack.forEach((s, i) => { const e = sway * (i + 1) * .35; put(s.k, place([HOME[0] + s.x + Math.cos(cam.yaw) * e, h, HOME[2] + s.z], YAW + .4 + s.r, e * .5)); h += ITEMS[s.k].h; });
+  if (hold) { const o = swing(); put(hold.k, place([HOME[0] + Math.cos(cam.yaw) * o, h + .75, HOME[2] - Math.sin(cam.yaw) * o], YAW + .4, -o * .3), { lit: 1 }); }
+  for (const f of falling) put(f.k, place(f.p, YAW + f.r, f.miss ? f.r * .8 : 0));
+  for (const f of floaters) { const sink = f.t > 37 ? (f.t - 37) * .16 : 0; put(f.k, place([f.x, .44 + Math.sin(now * 1.8 + f.r) * .015 - sink, f.z], f.r, Math.sin(now * 1.4 + f.x) * .08)); }
+  return L;
+}
+function resize() { const r = Math.min(devicePixelRatio || 1, 1.75), w = Math.round(innerWidth * r), h = Math.round(innerHeight * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } Wd = innerWidth; H = innerHeight; }
+function drawMain(list, VP, eye, A, LM) {
+  const u = pMain.u; gl.useProgram(pMain.p);
+  gl.uniformMatrix4fv(u.VP, false, VP); gl.uniformMatrix4fv(u.L, false, LM); gl.uniform3fv(u.E, eye); gl.uniform3fv(u.sunD, SUN); gl.uniform3fv(u.sun, A.sun); gl.uniform3fv(u.sky, A.sky); gl.uniform3fv(u.gnd, A.gnd); gl.uniform3fv(u.hor, A.hor);
+  gl.uniform3fv(u.lp, LAMPS); gl.uniform1f(u.lamp, A.lamp * (1 + .03 * Math.sin(now * 7))); gl.uniform1f(u.T, now); gl.uniform4fv(u.rip, rips); gl.uniform1f(u.far, 10.5);
+  const w = clamp((G.temp - 40) / 4, -1, 1); gl.uniform3fv(u.wat, [.13 + w * .07, .56 - Math.abs(w) * .03, .55 - w * .07]);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(u.sh, 0);
+  for (const d of list) { gl.uniformMatrix4fv(u.M, false, d.M); gl.uniform1f(u.S, d.m.s); gl.uniform3fv(u.tint, d.tint || [1,1,1]); gl.uniform1f(u.lit, d.lit || 0); gl.uniform1f(u.mode, d.mode || 0); gl.bindVertexArray(d.m.vao); gl.drawElements(gl.TRIANGLES, d.m.n, d.m.t, 0); }
+}
+const FOV = 34 * Math.PI / 180;
+function draw(dt) {
+  resize(); const A = lookNow(dt), asp = Wd / H, t = Math.tan(FOV / 2);
+  const rise = Math.max(0, stackH() - .9) * .55; cam.y = mix(cam.y, rise, 1 - Math.exp(-dt * 3));
+  const need = asp < 1 ? 2.65 / (t * asp) : 12.2, dist = Math.max(13.2, need) * cam.zoom + cam.y * 1.2;
+  const T = [asp < 1 ? .25 : .3, (asp < 1 ? .80 : 1.08) + cam.y + (H < 480 ? -.2 : 0), -.1], sway = calm ? 0 : Math.sin(now * .15) * .03, yw = cam.yaw + sway;
+  const eye = [T[0] + dist * Math.sin(yw) * Math.cos(cam.el), T[1] + dist * Math.sin(cam.el), T[2] + dist * Math.cos(yw) * Math.cos(cam.el)];
+  const VP = camVP = mul(persp(FOV, asp, .5, 90), look(eye, T)); camEye = eye;
+  const list = scene(), LM = mul(orthoM(5.6, 1, 24), look([SUN[0]*12, SUN[1]*12+1, SUN[2]*12-.5], [0,1,-.5]));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shFb); gl.viewport(0, 0, SH, SH); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(pShadow.p); gl.uniformMatrix4fv(pShadow.u.L, false, LM);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+  for (const d of list) { gl.uniformMatrix4fv(pShadow.u.M, false, d.M); gl.uniform1f(pShadow.u.S, d.m.s); gl.bindVertexArray(d.m.vao); gl.drawElements(gl.TRIANGLES, d.m.n, d.m.t, 0); }
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // sky
+  const hz = project([-Math.sin(yw) * 11, 0, -Math.cos(yw) * 11]);
+  gl.depthMask(false); gl.useProgram(pSky.p); gl.uniform3fv(pSky.u.top, A.top); gl.uniform3fv(pSky.u.hor, A.hor); gl.uniform1f(pSky.u.hy, 1 - hz[1] / H); gl.uniform1f(pSky.u.star, clamp(A.lamp - 1, 0, .5) * 1.8); gl.uniform1f(pSky.u.T, now); gl.uniform1f(pSky.u.asp, asp); gl.bindVertexArray(partVao0 ||= gl.createVertexArray()); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+  // ground first, then town, then the onsen
+  const back = place([0, -.15, 0], yw), all = [{ m: ground, M: place([0,-.13,0]), mode: 3, tint: A.floor }];
+  gl.depthMask(false); drawMain(all, VP, eye, A, LM); gl.depthMask(true);
+  const b = [{ m: MESH.hills, M: back, mode: 1, tint: A.back }, { m: MESH.city, M: back, mode: 1, tint: A.back }]; if (G.season === 'winter') b.push({ m: MESH.citySnow, M: back, mode: 1, tint: A.back.map(v => v * .95) });
+  drawMain([...b, ...list, { m: MESH.water, M: place([0,0,0]), mode: 2 }], VP, eye, A, LM);
+  // particles
+  let n = 0; const add = (p, s, c, sh, r) => { if (n < MAXP) pdata.set([p[0], p[1], p[2], c[0], c[1], c[2], c[3], s, sh, r], n++ * 10); };
+  const lum = clamp(1.4 - A.lamp * .42, .7, 1);
+  for (const w of weather) G.season === 'winter' ? add(w.p, .020 + w.k * .030, [lum, lum, lum + .03, .95], 1, 0) : add(w.p, .065 + w.k * .035, [1*lum, .74*lum, .80*lum, .95], 2, w.r * 2);
+  for (const q of parts) { const k = q.t / q.life; add(q.p, q.size + q.grow * q.t, [q.col[0], q.col[1], q.col[2], q.col[3] * Math.min(1, k * 6) * (1 - k * k)], q.shape, q.rot); }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.useProgram(pPart.p); gl.uniformMatrix4fv(pPart.u.VP, false, VP); gl.uniform1f(pPart.u.px, cv.height / t);
+  gl.bindVertexArray(partVao); gl.bindBuffer(gl.ARRAY_BUFFER, partBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pdata, 0, n * 10); gl.drawArrays(gl.POINTS, 0, n); gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+}
+let partVao0;
+function icons() {
+  const s = 160, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d'); cv.width = cv.height = s;
+  const A = { sun: [.75,.7,.62], sky: [.62,.60,.62], gnd: [.45,.38,.36], hor: [1,1,1], lamp: 0 }, LM = orthoM(.001, 1, 2);
+  for (const k in ITEMS) {
+    const m = MESH[k], r = m.s, e = [r * 1.1, r * 1.35, r * 2.6].map(v => v * (k === 'snowman' || k === 'duck' || k === 'yuzu' ? .82 : .95)), T = [0, ITEMS[k].h * .5, 0];
+    gl.viewport(0, 0, s, s); gl.clearColor(1, .976, .953, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    drawMain([{ m, M: place([0,0,0], -.9) }], mul(persp(.62, 1, .05, 20), look(e, T)), e, A, LM);
+    x.drawImage(cv, 0, 0); const d = x.getImageData(0, 0, s, s), a = d.data; for (let i = 0; i < a.length; i += 4) if (a[i] > 253 && a[i+1] > 247 && a[i+1] < 251 && a[i+2] > 241 && a[i+2] < 245) a[i+3] = 0; x.putImageData(d, 0, 0); ICON[k] = c.toDataURL(); x.clearRect(0, 0, s, s);
+  }
+}
+let uiT = 0;
+function ui(dt) {
+  const b = $('bubble');
+  if (wish && !hold) { const p = project([HOME[0] - .15, headTop() + stackH() + .28, HOME[2]]), w = b.offsetWidth, h = b.offsetHeight; $('wishT').textContent = wish.text; $('wishB').style.width = wish.t / 45 * 100 + '%'; b.style.opacity = 1; b.style.transform = `translate(${clamp(p[0] - w/2, 8, Wd - w - 8)}px,${clamp(p[1] - h - 14, 120, H)}px)`; } else b.style.opacity = 0;
+  if ((uiT += dt) < .15) return; uiT = 0;
+  $('tempN').textContent = G.temp.toFixed(1) + '°C'; $('needle').style.left = (G.temp - WMIN) / (WMAX - WMIN) * 100 + '%';
+  $('tempT').textContent = G.temp < LO ? '미지근해요' : G.temp <= HI ? '딱 좋아요' : G.temp < 42.8 ? '조금 뜨거워요' : '너무 뜨거워요!';
+  $('moodT').textContent = petting ? '골골골' : G.temp > 42.8 ? '앗 뜨거워' : mood > 80 ? '행복해요' : mood > 50 ? '느긋해요' : mood > 30 ? '평온해요' : '심심해요';
+}
+let raf;
+function frame(t) { const dt = Math.min(.05, (t - last) / 1000 || 0); last = t; if (!$('book').open) step(dt); draw(dt); ui(dt); raf = requestAnimationFrame(frame); }
+
+/* ------------------------------------------------ start */
+async function start(kept) {
+  try { take(JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
+  take(kept && kept.total !== undefined ? kept : null);
+  if (!gl) { $('ltext').textContent = '이 브라우저에서는 3D를 볼 수 없어요. 다른 브라우저로 열어 주세요.'; return; }
+  try {
+    const r = await fetch('models.json'); if (!r.ok) throw new Error(r.status);
+    const rd = r.body.getReader(), ch = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; $('bar').style.width = Math.min(100, n / 27800) + '%'; $('ltext').textContent = '물을 데우고 있어요 ' + (n / 1e6).toFixed(1) + 'MB'; }
+    initGL(JSON.parse(await new Blob(ch).text())); icons();
+  } catch (e) { $('ltext').textContent = '온천을 여는 데 실패했어요. 새로고침해 주세요.'; console.error(e); return; }
+  if (!G.stack.length && !G.total) G.stack = [{ k: 'towel', x: 0, z: 0, r: 0 }];
+  buildTray(); hud(); bankHud(); requestAnimationFrame(frame); if (!G.goal) $('plan').showModal();
+  $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
+  if (!G.intro) { setTimeout(() => toast('카피바라를 쓱쓱 문질러 쓰다듬어 보세요', 4200), 900); setTimeout(() => { G.intro = 1; }, 5000); }
+  cv.addEventListener('webglcontextlost', () => { cancelAnimationFrame(raf); toast('화면이 멈췄어요. 새로고침하면 이어서 할 수 있어요', 60000); });
+  setInterval(save, 8000); addEventListener('pagehide', save);
+}
+const TASKS = ['배달비 1만 원 줄이기', '구독 하나 점검하기', '하루 무지출'];
+const won = n => n.toLocaleString('ko-KR') + '원';
+const GUESTS = [['🐒', '원숭이', '도전 첫 성공', () => G.guests.m], ['🦊', '여우', '입금 5번', () => G.log.length >= 5], ['🦢', '두루미', '폭설 넘기기', () => G.guests.s], ['🐻', '곰', '목표 절반', () => G.saved * 2 >= G.target]];
+function bankHud() {
+  const pct = Math.floor(Math.min(1, G.saved / G.target) * 100), u = UNLOCKS.find(u => G.total < u[0]);
+  $('bankT').textContent = (G.goal || '목표') + ' ' + won(G.saved) + ' / ' + won(G.target) + ' (' + pct + '%)';
+  $('fill').style.width = pct + '%';
+  $('nextW').textContent = G.quest ? '눈 치우기: 입금 ' + G.quest + '번 남음' : u ? won(Math.max(0, Math.ceil(u[0] / 220 * G.target) - G.saved)) + ' 더 모으면 ' + u[1] : '모든 친구가 모였어요';
+}
+function note() {
+  $('sum').textContent = G.week + '주차, 연속 성공 ' + G.streak + '주, 비상금 ' + won(G.fund);
+  $('quests').replaceChildren(...TASKS.map((t, i) => { const b = document.createElement('button'); b.textContent = (G.q[i] ? '✓ ' : '') + t + (G.q[i] ? '' : ' 성공했어요'); b.disabled = !!G.q[i]; b.onclick = () => { if (!G.q.some(Boolean)) G.streak++; G.q[i] = 1; G.guests.m = 1; $('note').close(); joy = 1; sound('good'); heartBurst(9, [HOME[0], headTop(), HOME[2]]); toast('도전 성공! 유자를 올려 보세요'); if (!hold) choose('yuzu'); save(); }; return b; }));
+  $('guests').replaceChildren(...GUESTS.map(g => { const d = document.createElement('div'), e = document.createElement('span'), ok = g[3](); e.textContent = ok ? g[0] : '❔'; d.append(e, ok ? g[1] : g[2]); return d; }));
+  $('log').textContent = G.log.length ? G.log.slice(-3).reverse().map(n => '+' + won(n)).join(', ') : '아직 입금이 없어요.';
+}
+$('weekly').onclick = () => { note(); $('note').showModal(); $('note').scrollTop = 0; };
+$('shut').onclick = () => $('note').close();
+$('nextWeek').onclick = () => { if (!G.q.some(Boolean)) G.streak = 0; G.week++; G.q = []; save(); note(); };
+$('plan').oncancel = e => e.preventDefault();
+$('begin').onclick = () => { const t = +$('target').value; if (!(t >= 10000)) return $('target').focus(); G.goal = $('goal').value; G.target = t; $('plan').close(); bankHud(); save(); };
+document.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => {
+  G.saved += +b.dataset.pay; G.log.push(+b.dataset.pay); moment('temp'); splash(-.6, .9, 1); joy = 1;
+  const n = Math.floor(Math.min(1, G.saved / G.target) * 220) - G.total;
+  if (n > 0) gain(n, null, 1); else heartBurst(3, [HOME[0], headTop(), HOME[2]]);
+  if (G.quest && !--G.quest) { G.guests.s = 1; toast('눈을 다 치웠어요!'); }
+  bankHud(); save();
+});
+$('storm').onclick = () => { $('note').close(); $('useFund').disabled = G.fund < 120000; $('useFund').textContent = '비상금 ' + won(G.fund) + '에서 내기'; $('snow').showModal(); };
+$('useFund').onclick = () => { G.fund -= 120000; G.guests.s = 1; $('snow').close(); toast('비상금 덕분에 따뜻하게 넘겼어요'); save(); };
+$('quest').onclick = () => { G.quest = 2; $('snow').close(); bankHud(); save(); };
+const hot = window.claude?.hot;
+hot?.snapshot?.(plain);
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body></html>
